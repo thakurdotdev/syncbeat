@@ -213,7 +213,7 @@ client/src/
 │
 ├── Pages/                    One folder per screen
 │   ├── Dashboard/              User dashboard
-│   ├── GroupMusic/             Group listening room (player, queue, chat, invites, QR, AI DJ bar)
+│   ├── GroupMusic/             Group listening room: stage (colours from the cover), up next + AI DJ, chat, invites, QR
 │   ├── Library/                All songs / Recent / Liked / Playlists, playlist page
 │   ├── Charts/                 Top Charts
 │   ├── Admin/                  Admin login, layout, dashboard, clients, music, playlists, AI settings
