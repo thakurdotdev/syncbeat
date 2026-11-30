@@ -103,14 +103,29 @@ const SortableQueueItem = memo(({ item, isPlaying, onRemove, onFetchRecs, onSave
         <p className="text-xs text-muted-foreground/70 truncate mt-0.5">
           {item.song?.artist_map?.primary_artists?.[0]?.name || "Unknown Artist"}
         </p>
+        {item.dj?.reason && (
+          <p className="mt-0.5 flex items-center gap-1 text-[11px] text-primary/90">
+            <Sparkles className="h-3 w-3 shrink-0" />
+            <span className="truncate">{item.dj.reason}</span>
+          </p>
+        )}
       </div>
 
-      <Avatar className="h-5 w-5 shrink-0 ring-1 ring-border/30">
-        <AvatarImage src={item.addedBy?.profilePic} />
-        <AvatarFallback className="text-[10px] bg-accent">
-          {item.addedBy?.userName?.charAt(0)?.toUpperCase()}
-        </AvatarFallback>
-      </Avatar>
+      {item.addedBy?.userId === "ai-dj" ? (
+        <span
+          className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-fuchsia-500 text-white"
+          title="Added by the AI DJ"
+        >
+          <Sparkles className="h-3 w-3" />
+        </span>
+      ) : (
+        <Avatar className="h-5 w-5 shrink-0 ring-1 ring-border/30" title={`Added by ${item.addedBy?.userName}`}>
+          <AvatarImage src={item.addedBy?.profilePic} />
+          <AvatarFallback className="text-[10px] bg-accent">
+            {item.addedBy?.userName?.charAt(0)?.toUpperCase()}
+          </AvatarFallback>
+        </Avatar>
+      )}
 
       <div className="flex items-center gap-0.5 shrink-0">
         {onSaveToPlaylist && (

@@ -10,6 +10,7 @@ const {
 } = require("./queue");
 const { Song, GroupSessionHistory } = require("../../models/music");
 const { recordPlay } = require("../../services/songService");
+const { maybeFill, rememberSongs } = require("../../services/ai/groupDj");
 
 const persistSongHistory = async (group, queueItem) => {
   if (!queueItem?.song?.id) return;
@@ -202,7 +203,10 @@ const setupQueueHandlers = (io, socket) => {
     const result = skipToNext(group);
 
     if (result.success) {
-      if (completedItem) persistSongHistory(group, completedItem);
+      if (completedItem) {
+        persistSongHistory(group, completedItem);
+        rememberSongs(group, [completedItem.song]);
+      }
       prunePlayedSongs(group);
 
       io.to(`music-group-${groupId}`).emit("queue-updated", {
@@ -234,6 +238,9 @@ const setupQueueHandlers = (io, socket) => {
         io.to(`music-group-${groupId}`).emit("queue-ended");
         emitActivityMessage(io, groupId, "queue-ended", {});
       }
+
+      // Let the AI DJ top up the queue when it is running low
+      maybeFill(io, group);
     }
   });
 
@@ -255,7 +262,10 @@ const setupQueueHandlers = (io, socket) => {
 
     if (!result.success) return;
 
-    if (completedItem) persistSongHistory(group, completedItem);
+    if (completedItem) {
+      persistSongHistory(group, completedItem);
+      rememberSongs(group, [completedItem.song]);
+    }
     prunePlayedSongs(group);
 
     io.to(`music-group-${groupId}`).emit("queue-updated", {
@@ -286,6 +296,9 @@ const setupQueueHandlers = (io, socket) => {
       io.to(`music-group-${groupId}`).emit("queue-ended");
       emitActivityMessage(io, groupId, "queue-ended", {});
     }
+
+    // Let the AI DJ top up the queue when it is running low
+    maybeFill(io, group);
   });
 
   socket.on("reorder-queue", (data) => {

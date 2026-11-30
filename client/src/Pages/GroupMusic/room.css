@@ -1,0 +1,148 @@
+@import url("https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&display=swap");
+
+/*
+ * Group room styling.
+ * The room stays in the app's neutral theme; only the stage takes its colour from
+ * the current song's cover (--room-accent, set by useCoverColor), like party lights
+ * changing with each track.
+ */
+
+.room {
+  --room-accent: 38 88% 58%; /* fallback when a cover has no usable colour */
+  --room-accent-color: hsl(var(--room-accent));
+  --room-accent-text: color-mix(in oklab, var(--room-accent-color) 72%, black);
+  --room-accent-ink: #1a1408; /* text on solid accent */
+  --room-stage: color-mix(in oklab, var(--room-accent-color) 16%, hsl(var(--card)));
+  --room-stage-edge: color-mix(in oklab, var(--room-accent-color) 35%, hsl(var(--border)));
+  --room-surface: hsl(var(--card));
+}
+
+.dark .room {
+  --room-accent-text: color-mix(in oklab, var(--room-accent-color) 70%, white);
+  --room-stage: color-mix(in oklab, var(--room-accent-color) 14%, hsl(var(--card)));
+  --room-stage-edge: color-mix(in oklab, var(--room-accent-color) 28%, hsl(var(--border)));
+}
+
+.room-display {
+  font-family: "Archivo", "Inter", sans-serif;
+  font-stretch: 75%;
+  font-variation-settings: "wdth" 75;
+}
+
+/* Colour changes between songs fade instead of snapping */
+.room-stage,
+.room-accent-fill,
+.room-level-bar {
+  transition:
+    background-color 900ms ease,
+    border-color 900ms ease,
+    color 900ms ease;
+}
+
+.room-stage {
+  background-color: var(--room-stage);
+  border: 1px solid var(--room-stage-edge);
+}
+
+/* Soft light spilling from the cover side of the stage */
+.room-stage-light {
+  background: radial-gradient(
+    120% 140% at 0% 0%,
+    color-mix(in oklab, var(--room-accent-color) 26%, transparent) 0%,
+    transparent 55%
+  );
+  transition: opacity 900ms ease;
+}
+
+.room-accent-text {
+  color: var(--room-accent-text);
+}
+
+.room-accent-fill {
+  background-color: var(--room-accent-color);
+  color: var(--room-accent-ink);
+}
+
+.room-surface {
+  background-color: var(--room-surface);
+  border: 1px solid hsl(var(--border));
+}
+
+/* Seek / volume sliders take the room colour */
+.room-slider > span:first-child {
+  height: 6px;
+  background-color: color-mix(in oklab, var(--room-accent-color) 20%, hsl(var(--muted)));
+}
+
+.room-slider > span:first-child > span {
+  background-color: var(--room-accent-color);
+}
+
+.room-slider [role="slider"] {
+  border-color: var(--room-accent-color);
+}
+
+/* ── LED level strip ─────────────────────────────────────────── */
+
+.room-level {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 28px;
+}
+
+.room-level-bar {
+  flex: 1;
+  min-width: 2px;
+  height: 100%;
+  border-radius: 2px 2px 0 0;
+  background-color: var(--room-accent-color);
+  transform-origin: bottom;
+  transform: scaleY(var(--rest, 0.18));
+  opacity: 0.55;
+  animation: room-level var(--dur, 900ms) ease-in-out var(--delay, 0ms) infinite alternate;
+  animation-play-state: paused;
+}
+
+.room-level[data-playing="true"] .room-level-bar {
+  animation-play-state: running;
+  opacity: 0.85;
+}
+
+@keyframes room-level {
+  from {
+    transform: scaleY(var(--low, 0.15));
+  }
+  to {
+    transform: scaleY(var(--high, 0.9));
+  }
+}
+
+/* Message bubbles */
+.room-bubble-own {
+  background-color: color-mix(in oklab, var(--room-accent-color) 22%, hsl(var(--card)));
+  border: 1px solid color-mix(in oklab, var(--room-accent-color) 30%, transparent);
+}
+
+.room-bubble-other {
+  background-color: hsl(var(--muted) / 0.6);
+  border: 1px solid hsl(var(--border));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-level-bar {
+    animation: none;
+    transform: scaleY(var(--rest, 0.18));
+  }
+  .room-stage,
+  .room-accent-fill,
+  .room-level-bar,
+  .room-stage-light {
+    transition: none;
+  }
+}
+
+/* Switches inside the room follow the room colour */
+.room [role="switch"][aria-checked="true"] {
+  background-color: var(--room-accent-color);
+}

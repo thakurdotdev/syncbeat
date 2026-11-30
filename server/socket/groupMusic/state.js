@@ -101,6 +101,14 @@ const createGroupState = (data) => ({
     realtimeChat: true,
     realtimeSync: true,
   },
+  // AI Group DJ (see services/ai/groupDj.js)
+  dj: {
+    enabled: false,
+    busy: false,
+    enabledBy: null,
+    recentIds: [],
+    lastRequestAt: 0,
+  },
 })
 
 module.exports = {

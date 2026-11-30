@@ -6,12 +6,17 @@ playback (play, pause, seek, skip) stays in sync for everyone. On top of that, u
 personal library, like songs, build playlists and share them, and an admin portal manages
 the music catalogue, users and playlists.
 
+An **AI layer** sits on top: an AI DJ that keeps a group's queue going with songs the whole
+room likes (and explains each pick), playlists generated from a sentence, and a taste match
+between friends. Admins connect any AI provider, pick the model per feature and watch usage
+and cost from the admin portal.
+
 The project has two parts:
 
 | Panel | Who uses it | Main features |
 |---|---|---|
-| **Client panel** | Registered users | Sign up / login, personal dashboard, music player, search, likes, playlists (create, share, accept), Top Charts, group listening rooms |
-| **Admin panel** | Users with the `admin` role | Separate login, dashboard with live stats, music CRUD, client details, playlist management, popular songs |
+| **Client panel** | Registered users | Sign up / login, personal dashboard, music player, search, likes, playlists (create, share, accept), Top Charts, group listening rooms, AI DJ, AI playlists, taste match |
+| **Admin panel** | Users with the `admin` role | Separate login, dashboard with live stats, music CRUD, client details, playlist management, popular songs, AI providers / models / usage |
 
 ---
 
@@ -22,6 +27,7 @@ The project has two parts:
 | Frontend | React 19, Vite 5, React Router 6, Tailwind CSS 4, shadcn/ui (Radix), TanStack Query, Zustand |
 | Backend | Node.js 24, Express 4, Socket.IO 4 |
 | Database | PostgreSQL with Sequelize 6 (hosted on Supabase) |
+| AI | OpenAI SDK against any OpenAI-compatible provider (OpenAI, Gemini, Anthropic, Groq, OpenRouter, Ollama, ...) |
 | Other | JWT auth in an httpOnly cookie, Yup validation (client and server), Resend for e-mail OTP, optional Redis cache |
 | Hosting | Vercel (static frontend and the API as a serverless function) |
 
@@ -72,6 +78,35 @@ The repo is a **pnpm workspace** with two packages: `client` and `server`.
    the playlist. Only the owner can share it further or delete it. Nobody else can see it.
 4. Edits notify the other editors live (`playlist-updated`).
 
+### AI features
+
+**One gateway for every provider** (`server/services/ai/`). Features never call a provider
+directly. They call `runJson({ feature, system, user })` in `aiService.js`, which:
+
+1. reads the admin's settings: which provider and model each feature uses, and the enabled
+   providers in priority order;
+2. calls the provider through its OpenAI-compatible endpoint (`client.js`). Switching provider
+   is a change of base URL, key and model, never of code;
+3. on failure (bad key, rate limit, outage, timeout) tries the next provider, and puts the failed
+   one in a one-minute cooldown (a small circuit breaker);
+4. logs every call to `ai_usage_logs`: tokens, estimated cost, latency, success, fallback used.
+
+If AI is switched off, no provider is configured, or every provider fails, each feature falls
+back to **Smart mode**: rule-based results from the same data, so the app never breaks.
+
+| Feature | How it works |
+|---|---|
+| **AI Group DJ** | Anyone in a room switches it on. It builds each member's taste from play history and likes (`tasteProfile.js`), collects real songs (shared artists, songs related to the current one, trending), scores them by how many members they suit, and lets the AI choose and write a one-line reason per pick. It tops up the queue when fewer than 2 songs are left. In chat, `@dj something calm in Hindi` turns the request into searches and queues the results next. |
+| **Playlist from a sentence** | The AI turns the sentence into a name, a description and search queries; we search our catalogue and the music API; the AI picks and orders the best songs. The user previews, removes songs and saves. |
+| **Taste match** | A similarity score (cosine similarity over the artists and languages two people play) plus shared artists and songs. The AI only writes the short summary. Only for friends (shared playlist) or people in the same group room. |
+
+The AI never invents songs: it only chooses from numbered lists of real, playable search
+results, and the server ignores any number that isn't in the list.
+
+**API keys** are encrypted with AES-256-GCM (`utils/secretBox.js`) using `AI_KEYS_SECRET`,
+which lives only in the server environment. The admin page shows a masked hint (`sk-…a1b2`)
+and never receives the key again. AI endpoints are rate-limited per user.
+
 ---
 
 ## Folder structure
@@ -100,7 +135,8 @@ server/
 │   ├── userRoutes.js           /api/login, /register, /profile, password reset, ...
 │   ├── songRoutes.js           /api/songs/*      catalogue, likes, recent, charts
 │   ├── playlistRoutes.js       /api/playlists/*  playlists and sharing
-│   ├── adminRoutes.js          /api/admin/*      admin login + admin-only routes
+│   ├── adminRoutes.js          /api/admin/*      admin login + admin-only routes (incl. AI settings)
+│   ├── aiRoutes.js             /api/ai/*         AI playlists, taste match, AI status
 │   └── musicRoutes.js          /api/play-next/:songId  recommendations
 │
 ├── controllers/              Request handlers (validate input, call DB/services, respond)
@@ -108,18 +144,31 @@ server/
 │   ├── songController.js       Catalogue, like toggle, play tracking, charts
 │   ├── playlistController.js   Playlist CRUD, songs, share / accept / leave
 │   ├── adminController.js      Stats, clients, music CRUD, playlist management
+│   ├── aiAdminController.js    AI providers (encrypted keys), feature settings, usage report
+│   ├── aiController.js         AI playlist generate/save, taste match, AI status
 │   └── dashboardController.js  Data for the user dashboard
 │
 ├── services/                 Logic shared by several controllers
 │   ├── songService.js          Validate song objects, record plays, Top Charts query
 │   ├── playlistService.js      Access rules (owner/editor), playlist detail, notifications
-│   └── playNextService.js      "Play next" recommendations (scoring + cache)
+│   ├── friendService.js        Who counts as a friend (shared playlists / same room)
+│   ├── playNextService.js      "Play next" recommendations (scoring + cache)
+│   └── ai/
+│       ├── catalog.js          Supported provider types and AI features
+│       ├── client.js           The only code that talks to a provider (OpenAI SDK)
+│       ├── aiService.js        Gateway: provider choice, fallback, cooldown, usage logging
+│       ├── songSearch.js       Real song candidates from the catalogue + music API
+│       ├── tasteProfile.js     Top artists / languages per user from plays and likes
+│       ├── groupDj.js          AI Group DJ
+│       ├── playlistGenerator.js Playlist from a sentence
+│       └── tasteMatch.js       Taste match score and summary
 │
 ├── models/                   Sequelize models (one file per table)
 │   ├── auth/                   userModel, otpModel, loginLogModel
-│   └── music/                  Song, HistorySong, SongLike, Playlist, PlaylistSong,
-│                               PlaylistShare, GroupSessionHistory, groupInviteModel
-│       └── index.js            Associations between models
+│   ├── music/                  Song, HistorySong, SongLike, Playlist, PlaylistSong,
+│   │                           PlaylistShare, GroupSessionHistory, groupInviteModel
+│   │   └── index.js            Associations between models
+│   └── ai/                     AiProvider, AiFeature, AiUsageLog
 │
 ├── middleware/
 │   ├── authMiddleware.js       Verifies the JWT cookie, blocks banned users
@@ -135,7 +184,8 @@ server/
 │       ├── queue.js            Queue operations (add, skip, reorder, ...)
 │       ├── queueHandlers.js    Socket events for the queue
 │       ├── playbackHandlers.js Play / pause / seek / reactions
-│       └── inviteHandlers.js   Create / join / leave groups, chat, group invites
+│       ├── inviteHandlers.js   Create / join / leave groups, chat (incl. @dj), group invites
+│       └── djHandlers.js       AI DJ on/off
 │
 ├── scripts/
 │   ├── migrate.js              Creates missing tables and columns (safe to re-run)
@@ -145,6 +195,7 @@ server/
     ├── sequelize.js            Database connection
     ├── http.js                 asyncHandler, HttpError, paging and search helpers
     ├── helpers.js              Login metadata: browser, OS, IP, location
+    ├── secretBox.js            AES-256-GCM encryption for stored API keys
     ├── resend.js               E-mail templates and sending
     └── redis.js                Optional Redis cache (falls back to no cache)
 ```
@@ -162,15 +213,16 @@ client/src/
 │
 ├── Pages/                    One folder per screen
 │   ├── Dashboard/              User dashboard
-│   ├── GroupMusic/             Group listening room (player, queue, chat, invites, QR)
+│   ├── GroupMusic/             Group listening room: stage (colours from the cover), up next + AI DJ, chat, invites, QR
 │   ├── Library/                All songs / Recent / Liked / Playlists, playlist page
 │   ├── Charts/                 Top Charts
-│   ├── Admin/                  Admin login, layout, dashboard, clients, music, playlists
+│   ├── Admin/                  Admin login, layout, dashboard, clients, music, playlists, AI settings
 │   └── Music/                  Shared helpers and CSS for the music screens
 │
 ├── components/
 │   ├── music/                  Song rows, like button, player bar, playlist dialogs,
 │   │                           share-invite bell, real-time playlist listener
+│   ├── ai/                     AI playlist dialog, taste match dialog, AI / Smart mode badge
 │   ├── Auth/                   Login, register, OTP verify, password reset, profile
 │   ├── Modals/                 Profile edit, change password, login history
 │   ├── ui/                     shadcn/ui building blocks (button, dialog, tabs, ...)
@@ -182,6 +234,7 @@ client/src/
 │   ├── music/library.js        Songs, likes, recent, charts, online search
 │   ├── playlists.js            Playlists and sharing
 │   ├── admin.js                Admin endpoints
+│   ├── ai.js                   AI features and admin AI settings
 │   └── dashboard.js            User dashboard
 │
 ├── hooks/
@@ -219,6 +272,9 @@ Data from the server is always fetched through `api/*` functions, wrapped in a h
 | `playlist_shares` | Share invites: `pending`, `accepted` or `declined` |
 | `group_session_history` | Songs played in group sessions |
 | `group_invites` | Invites to join a group session |
+| `ai_providers` | AI providers added by admins: type, base URL, **encrypted** API key, default model, priority, prices |
+| `ai_features` | Per-feature AI settings: on/off, provider, model, fallback allowed |
+| `ai_usage_logs` | Every AI call: feature, provider, model, tokens, cost, latency, success, error |
 
 Deleting a playlist removes its songs and shares automatically (`ON DELETE CASCADE`).
 Deleting a user also removes their playlists, likes and shares.
@@ -236,16 +292,17 @@ All routes start with `/api`. *(login)* = requires a logged-in user, *(admin)* =
 | Songs *(login)* | `GET /songs`, `GET /songs/recent`, `GET /songs/liked`, `GET /songs/liked-ids`, `GET /songs/charts`, `POST /songs/like`, `POST /songs/played` |
 | Playlists *(login)* | `GET/POST /playlists`, `GET/PATCH/DELETE /playlists/:id`, `POST /playlists/:id/songs`, `DELETE /playlists/:id/songs/:songRefId`, `POST /playlists/:id/share`, `DELETE /playlists/:id/members/:userId`, `GET /playlists/shares/incoming`, `POST /playlists/shares/:shareId/accept\|decline` |
 | Dashboard *(login)* | `GET /dashboard` |
+| AI *(login)* | `GET /ai/status`, `POST /ai/playlists/generate`, `POST /ai/playlists/save`, `GET /ai/taste-match/:userId` |
 | Admin | `POST /admin/login` |
-| Admin *(admin)* | `GET /admin/stats`; `GET /admin/users`, `GET/PATCH /admin/users/:id`; `GET/POST /admin/songs`, `PUT/DELETE /admin/songs/:id`, `PATCH /admin/songs/:id/visibility`; `GET /admin/playlists`, `GET/PATCH/DELETE /admin/playlists/:id`, `DELETE /admin/playlists/:id/songs/:songRefId` |
+| Admin *(admin)* | `GET /admin/stats`; `GET /admin/users`, `GET/PATCH /admin/users/:id`; `GET/POST /admin/songs`, `PUT/DELETE /admin/songs/:id`, `PATCH /admin/songs/:id/visibility`; `GET /admin/playlists`, `GET/PATCH/DELETE /admin/playlists/:id`, `DELETE /admin/playlists/:id/songs/:songRefId`; `GET /admin/ai`, `POST /admin/ai/providers`, `PUT/DELETE /admin/ai/providers/:id`, `POST /admin/ai/providers/:id/test`, `GET /admin/ai/providers/:id/models`, `PUT /admin/ai/features/:key`, `GET /admin/ai/usage` |
 | Recommendations | `GET /play-next/:songId` |
 
 ### Main socket events
 
 | Direction | Events |
 |---|---|
-| Client → server | `setup`, `create-music-group`, `join-music-group`, `rejoin-music-group`, `leave-group`, `add-to-queue`, `play-next`, `add-playlist-to-queue`, `remove-from-queue`, `skip-song`, `song-ended`, `reorder-queue`, `music-change`, `music-playback`, `music-seek`, `song-reaction`, `chat-message`, `send-group-invite`, `time-sync-request`, `request-sync` |
-| Server → client | `group-joined`, `queue-updated`, `music-update`, `playback-update`, `sync-state`, `new-message`, `group-invite-received`, `playlist-share-received`, `playlist-share-responded`, `playlist-updated`, `user_online`, `user_offline` |
+| Client → server | `setup`, `create-music-group`, `join-music-group`, `rejoin-music-group`, `leave-group`, `add-to-queue`, `play-next`, `add-playlist-to-queue`, `remove-from-queue`, `skip-song`, `song-ended`, `reorder-queue`, `music-change`, `music-playback`, `music-seek`, `song-reaction`, `chat-message` (a message starting with `@dj` goes to the AI DJ), `dj-toggle`, `dj-state-request`, `send-group-invite`, `time-sync-request`, `request-sync` |
+| Server → client | `group-joined`, `queue-updated`, `music-update`, `playback-update`, `sync-state`, `new-message` (type `dj` for AI DJ messages), `dj-state`, `group-invite-received`, `playlist-share-received`, `playlist-share-responded`, `playlist-updated`, `user_online`, `user_offline` |
 
 ---
 
@@ -277,6 +334,9 @@ pnpm install
 | `COOKIE_DOMAIN` | no | Cookie domain when the API and client use different subdomains |
 | `REDIS_URL` | no | Enables caching for recommendations |
 | `SONG_API_URL` | no | Recommendation API (has a default) |
+| `AI_KEYS_SECRET` | for AI | Encrypts provider API keys saved from the admin portal (16+ characters, keep it stable) |
+| `AI_API_KEY`, `AI_MODEL` | no | A default provider used only while no provider is added in the admin portal |
+| `AI_PROVIDER_KIND`, `AI_BASE_URL` | no | Type (`openai`, `gemini`, `groq`, ...) and URL for that default provider |
 
 **`client/.env`**
 
@@ -308,6 +368,9 @@ The server's `dev` script uses `nodemon`. If it isn't installed globally, run
 - User app: `http://localhost:5173` (login → `/dashboard`)
 - Admin portal: `http://localhost:5173/admin/login`
 
+To try the AI features, open **Admin → AI settings**, add a provider with its API key and a
+model, and press **Test connection**. Without a provider, the AI features run in Smart mode.
+
 ### 5. Build
 
 ```bash
@@ -333,8 +396,9 @@ database.
 
 ## Known limitations
 
-- Group sessions are kept in server memory. Restarting the server ends active groups, and all
-  members of a group must be connected to the same server instance.
+- Group sessions (including the AI DJ state) are kept in server memory. Restarting the server
+  ends active groups, and all members of a group must be connected to the same server instance.
+- Changing `AI_KEYS_SECRET` makes saved API keys unreadable; they have to be entered again.
 - "Online now" and live group counts in the admin dashboard come from that same memory.
 - Songs added by link only work if the audio URL allows direct playback in the browser (CORS and
   content type).

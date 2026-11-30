@@ -1,83 +1,137 @@
-import { memo } from "react"
-import { Button } from "@/components/ui/button"
-import { Users, Radio, MessageCircle, Plus, LogIn } from "lucide-react"
-import { motion } from "framer-motion"
+import { Loader2, QrCode } from "lucide-react"
+import { memo, useState } from "react"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import LevelStrip from "./LevelStrip"
 
-const FEATURE_CARDS = [
-  { icon: Users, title: "Listen", subtitle: "Together" },
-  { icon: Radio, title: "Perfect", subtitle: "Sync" },
-  { icon: MessageCircle, title: "Group", subtitle: "Chat" },
-]
+/** Accepts "228321", "syncvibe_228321" or a pasted link/text containing the code. */
+const toGroupId = (value) => {
+  const text = String(value || "").trim()
+  if (/^syncvibe_\d{6}$/.test(text)) return text
+  const digits = text.match(/\d{6}/)?.[0]
+  return digits ? `syncvibe_${digits}` : null
+}
 
-const WelcomeView = ({ onOpenModal }) => {
+/**
+ * The page before you're in a room: start one or join one right here.
+ * Scanning a QR code still opens the dialog with the camera.
+ */
+const WelcomeView = ({ onCreate, onJoin, onScan }) => {
+  const [name, setName] = useState("")
+  const [code, setCode] = useState("")
+  const [codeError, setCodeError] = useState("")
+  const [pending, setPending] = useState(null)
+
+  const create = (e) => {
+    e.preventDefault()
+    if (!name.trim()) return
+    setPending("create")
+    onCreate(name.trim())
+    setTimeout(() => setPending(null), 4000)
+  }
+
+  const join = (e) => {
+    e.preventDefault()
+    const groupId = toGroupId(code)
+    if (!groupId) {
+      setCodeError("Room codes are 6 digits, like 228321.")
+      return
+    }
+    setCodeError("")
+    setPending("join")
+    onJoin(groupId)
+    setTimeout(() => setPending(null), 4000)
+  }
+
   return (
-    <motion.div
-      key="welcome"
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -10 }}
-      transition={{ duration: 0.25, ease: [0.25, 0.46, 0.45, 0.94] }}
-      className="flex flex-col items-center justify-center min-h-[calc(100vh-220px)] sm:min-h-[calc(100vh-200px)] px-4"
-    >
-      <div className="max-w-lg w-full flex flex-col items-center text-center">
-        <div className="relative mb-8">
-          <div className="h-24 w-24 sm:h-28 sm:w-28 rounded-full bg-primary/10 flex items-center justify-center">
-            <Users className="h-10 w-10 sm:h-12 sm:w-12 text-primary animate-rainbow" />
-          </div>
-        </div>
-
-        <h2 className="text-2xl sm:text-3xl font-bold mb-3">Group Music Session</h2>
-        <p className="text-muted-foreground text-sm sm:text-base mb-10 max-w-sm leading-relaxed">
-          Create or join a group to listen together, perfectly synchronized across all devices.
+    <div className="grid items-center gap-10 py-6 md:py-12 lg:grid-cols-[minmax(0,1fr)_420px] lg:gap-16">
+      <div>
+        <h1 className="room-display text-5xl font-extrabold leading-[0.92] tracking-tight sm:text-6xl lg:text-8xl">
+          Same song,
+          <br />
+          same second.
+        </h1>
+        <p className="mt-5 max-w-md text-base text-muted-foreground sm:text-lg">
+          Start a room and share the code. Everyone hears the music at the same moment on their
+          own phone or laptop, and can chat, react and add songs to one queue.
         </p>
-
-        <div className="flex flex-col sm:flex-row items-center gap-3 mb-12 w-full sm:w-auto">
-          <motion.div whileTap={{ scale: 0.97 }} className="w-full sm:w-auto">
-            <Button
-              onClick={() => onOpenModal("create")}
-              size="lg"
-              className="rounded-full px-8 gap-2 w-full sm:w-auto text-sm"
-            >
-              <Plus className="h-4 w-4" />
-              Create Group
-            </Button>
-          </motion.div>
-          <motion.div whileTap={{ scale: 0.97 }} className="w-full sm:w-auto">
-            <Button
-              onClick={() => onOpenModal("join")}
-              variant="outline"
-              size="lg"
-              className="rounded-full px-8 gap-2 w-full sm:w-auto text-sm"
-            >
-              <LogIn className="h-4 w-4" />
-              Join Group
-            </Button>
-          </motion.div>
-        </div>
-
-        <div className="grid grid-cols-3 gap-6 sm:gap-10 w-full max-w-sm">
-          {FEATURE_CARDS.map((card, i) => (
-            <motion.div
-              key={card.title}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.2, delay: i * 0.06 }}
-              className="flex flex-col items-center gap-2.5"
-            >
-              <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl bg-muted/30 border border-border/20 flex items-center justify-center">
-                <card.icon className="h-5 w-5 sm:h-6 sm:w-6 text-muted-foreground" />
-              </div>
-              <div>
-                <p className="text-xs sm:text-sm font-medium">{card.title}</p>
-                <p className="text-[10px] sm:text-xs text-muted-foreground mt-0.5">
-                  {card.subtitle}
-                </p>
-              </div>
-            </motion.div>
-          ))}
-        </div>
+        <LevelStrip playing={false} bars={40} className="mt-8 h-10 max-w-md opacity-70" />
       </div>
-    </motion.div>
+
+      <div className="room-surface rounded-[28px] p-5 sm:p-6">
+        <form onSubmit={create} className="space-y-3">
+          <Label htmlFor="room-name" className="text-base font-semibold">
+            Start a room
+          </Label>
+          <div className="flex gap-2">
+            <Input
+              id="room-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Friday night at the hostel"
+              maxLength={50}
+              className="h-11 rounded-full px-4"
+            />
+            <button
+              type="submit"
+              disabled={!name.trim() || pending === "create"}
+              className="room-accent-fill inline-flex h-11 shrink-0 items-center gap-2 rounded-full px-5 text-sm font-semibold transition-transform active:scale-[0.97] disabled:opacity-50"
+            >
+              {pending === "create" && <Loader2 className="h-4 w-4 animate-spin" />}
+              Start
+            </button>
+          </div>
+        </form>
+
+        <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground">
+          <span className="h-px flex-1 bg-border" />
+          or join friends
+          <span className="h-px flex-1 bg-border" />
+        </div>
+
+        <form onSubmit={join} className="space-y-3" noValidate>
+          <Label htmlFor="room-code" className="text-base font-semibold">
+            Join with a room code
+          </Label>
+          <div className="flex gap-2">
+            <Input
+              id="room-code"
+              value={code}
+              onChange={(e) => {
+                setCode(e.target.value)
+                setCodeError("")
+              }}
+              placeholder="6-digit code"
+              inputMode="numeric"
+              autoComplete="off"
+              aria-invalid={Boolean(codeError)}
+              aria-describedby={codeError ? "room-code-error" : undefined}
+              className="h-11 rounded-full px-4 text-base tracking-[0.2em] tabular-nums placeholder:tracking-normal"
+            />
+            <button
+              type="submit"
+              disabled={!code.trim() || pending === "join"}
+              className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full border border-foreground/15 px-5 text-sm font-semibold transition-colors hover:bg-foreground/5 disabled:opacity-50"
+            >
+              {pending === "join" && <Loader2 className="h-4 w-4 animate-spin" />}
+              Join
+            </button>
+          </div>
+          {codeError && (
+            <p id="room-code-error" className="text-sm text-destructive">
+              {codeError}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={onScan}
+            className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <QrCode className="h-4 w-4" /> Scan a QR code instead
+          </button>
+        </form>
+      </div>
+    </div>
   )
 }
 

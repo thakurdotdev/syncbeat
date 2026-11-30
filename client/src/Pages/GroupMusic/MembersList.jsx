@@ -1,111 +1,80 @@
-import { memo, useMemo } from "react"
-import { ScrollArea } from "@/components/ui/scroll-area"
+import { Crown, Sparkles } from "lucide-react"
+import { memo, useState } from "react"
+import TasteMatchDialog from "@/components/ai/TasteMatchDialog"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Crown, Headphones, Users } from "lucide-react"
-import { cn } from "@/lib/utils"
-import { AnimatePresence, motion } from "framer-motion"
 
-const MiniEqualizer = memo(({ className }) => (
-  <div className={cn("flex items-end gap-[2px]", className)}>
-    {[0, 1, 2].map((i) => (
-      <motion.span
-        key={i}
-        animate={{ height: [3, 10, 5, 8, 3] }}
-        transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.15, ease: "easeInOut" }}
-        className="w-[2.5px] bg-primary/40 rounded-full"
-        style={{ height: 3 }}
-      />
-    ))}
-  </div>
-))
-
-const MemberCard = memo(({ member, isCreator, isCurrentUser }) => (
-  <motion.div
-    layout
-    initial={{ opacity: 0, height: 0 }}
-    animate={{ opacity: 1, height: "auto" }}
-    exit={{ opacity: 0, height: 0 }}
-    transition={{ duration: 0.2, ease: [0.25, 0.46, 0.45, 0.94] }}
-    className={cn(
-      "flex items-center gap-3 px-3 py-2 rounded-xl",
-      "transition-colors duration-200",
-      "liquid-hover-row",
-      isCurrentUser && "bg-accent/20",
-    )}
-  >
-    <div className="relative shrink-0">
-      <Avatar className="h-8 w-8 ring-[1.5px] ring-border/40">
+const Member = memo(({ member, isCreator, isCurrentUser, onCompare }) => (
+  <li className="flex items-center gap-3 py-1.5">
+    <span className="relative shrink-0">
+      <Avatar className="h-8 w-8">
         <AvatarImage src={member.profilePic} />
-        <AvatarFallback className="bg-accent text-muted-foreground text-xs font-medium">
+        <AvatarFallback className="text-xs font-medium">
           {member.userName?.charAt(0)?.toUpperCase()}
         </AvatarFallback>
       </Avatar>
       <span
-        className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 border-2 border-background"
-        style={{ boxShadow: "0 0 6px rgba(16,185,129,0.4)" }}
+        className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-card bg-emerald-500"
+        title="Listening now"
       />
-    </div>
-
-    <div className="flex-1 min-w-0">
-      <div className="flex items-center gap-1.5">
-        <span className="text-[13px] font-medium truncate">{member.userName}</span>
-        {isCurrentUser && (
-          <span className="text-[9px] px-1.5 py-0.5 rounded-full liquid-badge text-primary font-medium leading-none">
-            You
-          </span>
-        )}
-      </div>
-      {isCreator ? (
-        <div className="flex items-center gap-1 mt-0.5">
-          <Crown className="h-2.5 w-2.5 text-amber-400" />
-          <span className="text-[10px] text-amber-400 font-medium">Creator</span>
-        </div>
-      ) : (
-        <span className="text-[10px] text-muted-foreground/50">Listening</span>
+    </span>
+    <div className="min-w-0 flex-1">
+      <p className="truncate text-sm font-medium">
+        {member.userName}
+        {isCurrentUser && <span className="font-normal text-muted-foreground"> (you)</span>}
+      </p>
+      {isCreator && (
+        <p className="flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400">
+          <Crown className="h-3 w-3" /> Started the room
+        </p>
       )}
     </div>
-  </motion.div>
+    {!isCurrentUser && (
+      <button
+        type="button"
+        onClick={() => onCompare(member)}
+        className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground"
+        aria-label={`Compare music taste with ${member.userName}`}
+      >
+        <Sparkles className="h-3 w-3" /> Match
+      </button>
+    )}
+  </li>
 ))
 
+/** People in the room, with a taste match for anyone else. */
 const MembersList = ({ members, currentUserId, createdBy, maxMembers }) => {
-  const memberCount = useMemo(() => members.length, [members.length])
+  const [compareWith, setCompareWith] = useState(null)
 
   return (
-    <div className="rounded-2xl liquid-panel overflow-hidden h-full flex flex-col">
-      <div className="flex items-center justify-between px-4 py-2.5 border-b border-border/20">
-        <div className="flex items-center gap-2">
-          <Users className="h-3.5 w-3.5 text-muted-foreground/50" />
-          <span className="text-sm font-semibold">Listeners</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5">
-            <span className="relative flex h-1.5 w-1.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500" />
-            </span>
-            <span className="text-[11px] text-emerald-400 font-medium">Live</span>
-          </div>
-          <span className="text-[10px] font-mono font-normal h-5 px-2 liquid-badge rounded-full flex items-center justify-center text-muted-foreground">
-            {memberCount}
-            {maxMembers ? `/${maxMembers}` : ""}
-          </span>
-        </div>
+    <div>
+      <div className="flex items-baseline justify-between">
+        <h3 className="font-semibold">In the room</h3>
+        <span className="text-xs tabular-nums text-muted-foreground">
+          {members.length}
+          {maxMembers ? ` of ${maxMembers}` : ""}
+        </span>
       </div>
+      <ul className="mt-1">
+        {members.map((member) => (
+          <Member
+            key={member.userId}
+            member={member}
+            isCreator={member.userId === createdBy}
+            isCurrentUser={member.userId === currentUserId}
+            onCompare={setCompareWith}
+          />
+        ))}
+      </ul>
 
-      <ScrollArea className="flex-1 max-h-75">
-        <div className="p-1.5 space-y-0.5">
-          <AnimatePresence initial={false}>
-            {members.map((member) => (
-              <MemberCard
-                key={member.userId}
-                member={member}
-                isCreator={member.userId === createdBy}
-                isCurrentUser={member.userId === currentUserId}
-              />
-            ))}
-          </AnimatePresence>
-        </div>
-      </ScrollArea>
+      <TasteMatchDialog
+        open={Boolean(compareWith)}
+        onOpenChange={(open) => !open && setCompareWith(null)}
+        friend={
+          compareWith
+            ? { userid: compareWith.userId, name: compareWith.userName, profilepic: compareWith.profilePic }
+            : null
+        }
+      />
     </div>
   )
 }

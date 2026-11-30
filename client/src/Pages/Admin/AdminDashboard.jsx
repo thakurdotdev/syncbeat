@@ -6,7 +6,7 @@ import {
   PlayCircle,
   Radio,
   RefreshCw,
-  Share2,
+  Sparkles,
   UserPlus,
   Users,
 } from "lucide-react"
@@ -108,10 +108,13 @@ const AdminDashboard = () => {
     { label: "Likes", value: formatCount(t.totalLikes), hint: "Across all songs", icon: Heart },
     { label: "Plays", value: formatCount(t.totalPlays), hint: "Solo and group", icon: PlayCircle },
     {
-      label: "Pending invites",
-      value: formatCount(t.pendingShares),
-      hint: "Playlist shares not answered",
-      icon: Share2,
+      label: "AI calls (7 days)",
+      value: formatCount(t.aiCalls7d),
+      hint: t.aiCalls7d
+        ? `${Math.round(((t.aiSuccess7d ?? 0) / t.aiCalls7d) * 100)}% successful · about $${(t.aiCost7d ?? 0).toFixed(2)}`
+        : "AI DJ, playlists and taste match",
+      icon: Sparkles,
+      accent: "bg-primary/15 text-primary",
     },
   ]
 

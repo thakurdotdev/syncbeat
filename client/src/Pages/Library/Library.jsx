@@ -1,6 +1,7 @@
-import { Clock, Globe, Heart, ListMusic, Music2, Plus, Search, Users } from "lucide-react"
+import { Clock, Globe, Heart, ListMusic, Music2, Plus, Search, Sparkles, Users } from "lucide-react"
 import { useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
+import AiPlaylistDialog from "@/components/ai/AiPlaylistDialog"
 import EmptyState from "@/components/music/EmptyState"
 import PlaylistCover from "@/components/music/PlaylistCover"
 import PlaylistFormDialog from "@/components/music/PlaylistFormDialog"
@@ -216,6 +217,7 @@ export const PlaylistGrid = ({ playlists, linkPrefix = "/playlists" }) => (
 
 const PlaylistsTab = () => {
   const [createOpen, setCreateOpen] = useState(false)
+  const [aiOpen, setAiOpen] = useState(false)
   const { data: playlists, isLoading, isError, refetch } = useMyPlaylists()
   const { data: invites = [] } = useIncomingShares()
   const owned = playlists?.filter((p) => p.myRole === "owner") || []
@@ -235,11 +237,16 @@ const PlaylistsTab = () => {
       )}
 
       <section>
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">My playlists</h2>
-          <Button size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus /> New playlist
-          </Button>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" onClick={() => setAiOpen(true)}>
+              <Sparkles className="text-primary" /> Create with AI
+            </Button>
+            <Button size="sm" onClick={() => setCreateOpen(true)}>
+              <Plus /> New playlist
+            </Button>
+          </div>
         </div>
         {isLoading ? (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
@@ -258,8 +265,8 @@ const PlaylistsTab = () => {
           <EmptyState
             icon={ListMusic}
             title="No playlists yet"
-            description="Create one, add songs, then share it with friends."
-            action={{ label: "Create playlist", onClick: () => setCreateOpen(true) }}
+            description="Create one yourself, or describe a mood and let AI build it. Then share it with friends."
+            action={{ label: "Create with AI", onClick: () => setAiOpen(true) }}
           />
         )}
       </section>
@@ -272,6 +279,7 @@ const PlaylistsTab = () => {
       )}
 
       <PlaylistFormDialog open={createOpen} onOpenChange={setCreateOpen} />
+      <AiPlaylistDialog open={aiOpen} onOpenChange={setAiOpen} />
     </div>
   )
 }

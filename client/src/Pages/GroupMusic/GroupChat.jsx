@@ -18,6 +18,7 @@ import {
 } from "lucide-react"
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import ReactDOM from "react-dom"
+import AiModeBadge from "@/components/ai/AiModeBadge"
 
 const EMOJI_ONLY_REGEX = /^(?:\p{Emoji_Presentation}|\p{Emoji}\uFE0F)(?:\s*(?:\p{Emoji_Presentation}|\p{Emoji}\uFE0F)){0,2}$/u
 
@@ -29,6 +30,7 @@ const isEmojiOnly = (text) => {
 const isGifMessage = (msg) => msg.messageType === "gif" && msg.gifUrl
 
 const ACTIVITY_MAP = {
+  "ai dj": { Icon: Sparkles, color: "room-accent-text", bg: "bg-muted/40", border: "border-border" },
   "now playing": { Icon: Play, color: "text-emerald-400", bg: "bg-emerald-400/10", border: "border-emerald-500/15" },
   "queue": { Icon: ListMusic, color: "text-blue-400", bg: "bg-blue-400/10", border: "border-blue-500/15" },
   "skipped": { Icon: SkipForward, color: "text-amber-400", bg: "bg-amber-400/10", border: "border-amber-500/15" },
@@ -66,6 +68,41 @@ const ActivityMessage = memo(({ msg }) => {
     </div>
   )
 })
+
+/** A message from the AI DJ: what it says, plus the songs it added and why. */
+const DjMessage = memo(({ msg }) => (
+  <div className="mt-3 flex gap-2 px-1">
+    <div className="room-accent-fill flex h-7 w-7 shrink-0 items-center justify-center self-start rounded-full">
+      <Sparkles className="h-3.5 w-3.5" />
+    </div>
+    <div className="room-bubble-other min-w-0 max-w-[85%] rounded-[18px] rounded-tl-[6px] px-3.5 py-2">
+      <div className="mb-1 flex flex-wrap items-center gap-1.5">
+        <p className="room-accent-text text-[11px] font-semibold">AI DJ</p>
+        <AiModeBadge meta={msg.meta} className="text-[10px]" />
+      </div>
+      <p className="text-[13px] leading-[1.5] break-words">{msg.message}</p>
+      {msg.picks?.length > 0 && (
+        <ul className="mt-2 space-y-1.5">
+          {msg.picks.map((pick) => (
+            <li key={pick.id} className="flex items-center gap-2">
+              {pick.image ? (
+                <img src={pick.image} alt="" className="h-8 w-8 shrink-0 rounded-md object-cover" />
+              ) : (
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-accent">
+                  <Music className="h-3.5 w-3.5 text-muted-foreground" />
+                </span>
+              )}
+              <span className="min-w-0">
+                <span className="block truncate text-[12.5px] font-medium">{pick.name}</span>
+                <span className="block text-[11px] leading-snug text-muted-foreground">{pick.reason}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  </div>
+))
 
 const GifContent = memo(({ url }) => (
   <div className="overflow-hidden rounded-xl max-w-[220px]">
@@ -110,12 +147,12 @@ const ChatMessage = memo(({ msg, isOwn, showAvatar, isNew }) => {
           emojiOnly || gifMsg
             ? ""
             : isOwn
-              ? "liquid-message-own rounded-[18px] rounded-br-[6px] px-3.5 py-[7px]"
-              : "liquid-message-other rounded-[18px] rounded-bl-[6px] px-3.5 py-[7px]",
+              ? "room-bubble-own rounded-[18px] rounded-br-[6px] px-3.5 py-[7px]"
+              : "room-bubble-other rounded-[18px] rounded-bl-[6px] px-3.5 py-[7px]",
         )}
       >
         {!isOwn && showAvatar && (
-          <p className="text-[10px] font-semibold mb-1 text-muted-foreground/45 leading-none">
+          <p className="mb-1 text-[11px] font-semibold leading-none text-muted-foreground">
             {msg.userName}
           </p>
         )}
@@ -151,8 +188,8 @@ const EmptyState = memo(() => (
       <MessageCircle className="h-5 w-5 text-muted-foreground/25" />
     </div>
     <div className="space-y-1">
-      <p className="text-xs font-medium text-muted-foreground/45">No messages yet</p>
-      <p className="text-[11px] text-muted-foreground/25">Say something to the group!</p>
+      <p className="text-sm font-medium text-muted-foreground">No messages yet</p>
+      <p className="text-xs text-muted-foreground/70">Say hi, or try “@dj play something upbeat”.</p>
     </div>
   </div>
 ))
@@ -188,9 +225,13 @@ const MessagesList = memo(({ messages, currentUserId, prevCountRef }) => {
         if (msg.type === "activity") {
           return <ActivityMessage key={msg.id || i} msg={msg} />
         }
+        if (msg.type === "dj") {
+          return <DjMessage key={msg.id || i} msg={msg} />
+        }
         const isOwn = msg.senderId === currentUserId
         const prev = messages[i - 1]
-        const showAvatar = !isOwn && (!prev || prev.type === "activity" || prev.senderId !== msg.senderId)
+        const showAvatar =
+          !isOwn && (!prev || prev.type === "activity" || prev.type === "dj" || prev.senderId !== msg.senderId)
         const isNew = i >= prevCount
 
         return (
@@ -432,9 +473,11 @@ const GroupChat = ({
   const typingTimeoutRef = useRef(null)
   const prevCountRef = useRef(0)
 
+  // Scroll only the message list (scrollIntoView would also scroll the page)
   useEffect(() => {
-    if (bottomRef.current) {
-      bottomRef.current.scrollIntoView({ behavior: messages.length <= 1 ? "auto" : "smooth" })
+    const list = scrollContainerRef.current
+    if (list) {
+      list.scrollTo({ top: list.scrollHeight, behavior: messages.length <= 1 ? "auto" : "smooth" })
     }
     prevCountRef.current = messages.length
   }, [messages.length])
@@ -489,22 +532,18 @@ const GroupChat = ({
   const typingNames = Object.values(typingUsers).filter(Boolean)
 
   return (
-    <div
-      className="rounded-2xl liquid-panel flex flex-col h-full relative"
-      style={{ background: "hsl(var(--background) / 0.95)" }}
-    >
+    <div className="room-surface relative flex h-full flex-col rounded-2xl">
       {locked && <ChatLockedOverlay onUpgrade={() => setShowUpgrade(true)} />}
 
-      <div className="flex items-center gap-2 px-4 py-2.5 border-b border-border/15">
-        <MessageCircle className="h-3.5 w-3.5 text-muted-foreground/35" />
-        <span className="text-sm font-semibold tracking-tight">Chat</span>
-        {locked && <Lock className="h-3 w-3 text-muted-foreground/25 ml-auto" />}
+      <div className="flex items-baseline justify-between gap-2 border-b border-border px-4 py-3 md:px-5">
+        <h3 className="font-semibold">Chat</h3>
+        <span className="text-xs text-muted-foreground">Type @dj to ask the AI DJ</span>
+        {locked && <Lock className="ml-auto h-3 w-3 text-muted-foreground/25" />}
       </div>
 
       <div
         ref={scrollContainerRef}
-        className="flex-1 overflow-y-auto overscroll-contain chat-scroll-area"
-        style={{ maxHeight: "300px" }}
+        className="chat-scroll-area h-[360px] flex-1 overflow-y-auto overscroll-contain lg:h-[440px]"
       >
         <MessagesList
           messages={messages}
@@ -514,7 +553,7 @@ const GroupChat = ({
         <div ref={bottomRef} className="h-px" />
       </div>
 
-      <div ref={inputAreaRef} className="px-2.5 pb-2.5 pt-1.5 border-t border-border/15">
+      <div ref={inputAreaRef} className="border-t border-border px-3 pb-3 pt-2">
         <AnimatePresence>
           {typingNames.length > 0 && (
             <motion.div
@@ -547,7 +586,7 @@ const GroupChat = ({
             onClick={() => !locked && setShowGifPicker((v) => !v)}
             disabled={locked}
             className={cn(
-              "shrink-0 h-9 w-9 rounded-full flex items-center justify-center cursor-pointer border-0 transition-colors duration-200",
+              "shrink-0 h-10 w-10 rounded-full flex items-center justify-center cursor-pointer border-0 transition-colors duration-200",
               "hover:bg-accent/50 disabled:opacity-30 disabled:pointer-events-none",
               showGifPicker ? "bg-accent text-foreground" : "text-muted-foreground/50 bg-transparent",
             )}
@@ -557,18 +596,20 @@ const GroupChat = ({
 
           <input
             ref={inputRef}
-            placeholder={locked ? "PRO feature" : "Type a message..."}
+            placeholder={locked ? "PRO feature" : "Say something to the room"}
+            aria-label="Message"
             onKeyDown={handleKeyDown}
             onInput={handleInputChange}
             disabled={locked}
-            className="flex-1 rounded-full h-9 px-4 text-sm liquid-input placeholder:text-muted-foreground/25 outline-none text-foreground disabled:opacity-40 transition-all duration-200"
+            className="h-10 flex-1 rounded-full border border-input bg-background px-4 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus-visible:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-40"
           />
 
           <motion.button
             onClick={handleSend}
             disabled={locked}
             whileTap={{ scale: 0.9, transition: { duration: 0.1 } }}
-            className="liquid-btn rounded-full shrink-0 h-9 w-9 cursor-pointer flex items-center justify-center disabled:opacity-40 disabled:pointer-events-none"
+            className="room-accent-fill flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full disabled:pointer-events-none disabled:opacity-40"
+            aria-label="Send message"
           >
             <Send className="h-3.5 w-3.5" />
           </motion.button>
