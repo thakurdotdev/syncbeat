@@ -8,6 +8,7 @@ const { getQueueState } = require("./groupMusic/queue");
 const { setupQueueHandlers } = require("./groupMusic/queueHandlers");
 const { setupPlaybackHandlers } = require("./groupMusic/playbackHandlers");
 const { setupInviteHandlers } = require("./groupMusic/inviteHandlers");
+const { setupDjHandlers } = require("./groupMusic/djHandlers");
 
 const setupGroupMusicHandlers = (io, socket, userId, userSockets) => {
   socket.on("time-sync-request", (data) => {
@@ -52,6 +53,7 @@ const setupGroupMusicHandlers = (io, socket, userId, userSockets) => {
   setupQueueHandlers(io, socket);
   setupPlaybackHandlers(io, socket);
   setupInviteHandlers(io, socket, userId);
+  setupDjHandlers(io, socket, userId);
 };
 
 const handleUserDisconnect = (io, userId, userSockets) => {

@@ -15,6 +15,7 @@ import {
   WelcomeView,
 } from "./index"
 
+import DjBar from "./DjBar"
 import "../Music/music.css"
 
 const AmbientGlow = memo(({ imageUrl }) => {
@@ -78,6 +79,8 @@ const GroupMusic = () => {
     connectionQuality,
     playNow,
     addToQueue,
+    dj,
+    toggleDj,
   } = useGroupMusic()
 
   const [isQrCodeOpen, setQrCodeOpen] = useState(false)
@@ -201,6 +204,8 @@ const GroupMusic = () => {
                       onPlayNow={playNow}
                       onAddToQueue={addToQueue}
                     />
+
+                    <DjBar dj={dj} onToggle={toggleDj} />
 
                     <div className="flex flex-col lg:flex-row gap-4">
                       <div className="flex-1 min-w-0">

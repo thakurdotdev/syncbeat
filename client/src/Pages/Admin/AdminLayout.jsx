@@ -1,4 +1,4 @@
-import { ArrowLeft, BarChart3, LayoutDashboard, ListMusic, Music, Users } from "lucide-react"
+import { ArrowLeft, BarChart3, LayoutDashboard, ListMusic, Music, Sparkles, Users } from "lucide-react"
 import { NavLink, Outlet } from "react-router-dom"
 import ProfileDropdownMenu from "@/components/ProfileDropdownMenu"
 import { cn } from "@/lib/utils"
@@ -9,6 +9,7 @@ const NAV = [
   { to: "/admin/songs", label: "Music", icon: Music },
   { to: "/admin/playlists", label: "Playlists", icon: ListMusic },
   { to: "/admin/charts", label: "Top Charts", icon: BarChart3 },
+  { to: "/admin/ai", label: "AI settings", icon: Sparkles },
 ]
 
 const linkClass = ({ isActive }) =>

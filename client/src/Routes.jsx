@@ -13,6 +13,7 @@ import AppOverlays from "./components/music/AppOverlays"
 import Navbar from "./components/Navbar"
 import NotFoundPage from "./components/NotFound"
 import { useProfileSuspenseQuery } from "./hooks/queries/useProfileQuery"
+import AdminAI from "./Pages/Admin/AdminAI"
 import AdminDashboard from "./Pages/Admin/AdminDashboard"
 import AdminLayout from "./Pages/Admin/AdminLayout"
 import AdminLogin from "./Pages/Admin/AdminLogin"
@@ -55,6 +56,7 @@ export const adminRoutes = [
   { path: "songs", element: <AdminSongs /> },
   { path: "playlists", element: <AdminPlaylists /> },
   { path: "charts", element: <Charts /> },
+  { path: "ai", element: <AdminAI /> },
 ]
 
 export const publicRoutes = [

@@ -8,15 +8,19 @@ import {
   ListMusic,
   PlayCircle,
   Share2,
+  Sparkles,
   Users,
 } from "lucide-react"
+import { useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { dashboardKeys, fetchMyDashboard } from "@/api/dashboard"
+import TasteMatchDialog from "@/components/ai/TasteMatchDialog"
 import EmptyState from "@/components/music/EmptyState"
 import { ShareInviteItem } from "@/components/music/ShareInvitesMenu"
 import SongList from "@/components/music/SongList"
 import { Panel, StatCard } from "@/components/StatCard"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useProfile } from "@/Context/Context"
 import { useIncomingShares } from "@/hooks/queries/usePlaylistQueries"
@@ -54,6 +58,7 @@ const QUICK_LINKS = [
 const Dashboard = () => {
   const { user } = useProfile()
   const navigate = useNavigate()
+  const [compareWith, setCompareWith] = useState(null)
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: dashboardKeys.mine(),
     queryFn: fetchMyDashboard,
@@ -217,6 +222,15 @@ const Dashboard = () => {
                         {f.isOnline ? "Online now" : `@${f.username}`}
                       </span>
                     </span>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-8 shrink-0 gap-1 px-2 text-xs"
+                      onClick={() => setCompareWith(f)}
+                      aria-label={`Compare taste with ${f.name}`}
+                    >
+                      <Sparkles className="h-3.5 w-3.5 text-primary" /> Match
+                    </Button>
                   </li>
                 ))}
               </ul>
@@ -229,6 +243,11 @@ const Dashboard = () => {
         </div>
       </div>
 
+      <TasteMatchDialog
+        open={Boolean(compareWith)}
+        onOpenChange={(open) => !open && setCompareWith(null)}
+        friend={compareWith}
+      />
     </PageShell>
   )
 }

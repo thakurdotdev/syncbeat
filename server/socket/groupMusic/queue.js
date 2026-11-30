@@ -85,7 +85,9 @@ const removeFromQueue = (group, queueItemId, userId) => {
 
   const item = group.queue[index];
 
-  if (item.addedBy.userId !== userId && group.createdBy !== userId) {
+  // Songs the AI DJ added can be removed by anyone in the room
+  const isDjPick = item.addedBy.userId === "ai-dj";
+  if (!isDjPick && item.addedBy.userId !== userId && group.createdBy !== userId) {
     return { success: false, error: "Not authorized" };
   }
 

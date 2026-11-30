@@ -5,6 +5,7 @@ const authMiddleware = require("../middleware/authMiddleware")
 const adminMiddleware = require("../middleware/adminMiddleware")
 const { asyncHandler } = require("../utils/http")
 const admin = require("../controllers/adminController")
+const aiAdmin = require("../controllers/aiAdminController")
 
 const adminRoutes = express.Router()
 
@@ -39,5 +40,15 @@ adminRoutes.get("/playlists/:id", asyncHandler(admin.getPlaylist))
 adminRoutes.patch("/playlists/:id", asyncHandler(admin.updatePlaylist))
 adminRoutes.delete("/playlists/:id", asyncHandler(admin.deletePlaylist))
 adminRoutes.delete("/playlists/:id/songs/:songRefId", asyncHandler(admin.removePlaylistSong))
+
+// AI settings: providers (keys are stored encrypted), per-feature models, usage and cost
+adminRoutes.get("/ai", asyncHandler(aiAdmin.overview))
+adminRoutes.post("/ai/providers", asyncHandler(aiAdmin.createProvider))
+adminRoutes.put("/ai/providers/:id", asyncHandler(aiAdmin.updateProvider))
+adminRoutes.delete("/ai/providers/:id", asyncHandler(aiAdmin.deleteProvider))
+adminRoutes.post("/ai/providers/:id/test", asyncHandler(aiAdmin.testProvider))
+adminRoutes.get("/ai/providers/:id/models", asyncHandler(aiAdmin.providerModels))
+adminRoutes.put("/ai/features/:key", asyncHandler(aiAdmin.updateFeature))
+adminRoutes.get("/ai/usage", asyncHandler(aiAdmin.usage))
 
 module.exports = adminRoutes

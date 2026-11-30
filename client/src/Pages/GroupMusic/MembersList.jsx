@@ -1,7 +1,8 @@
-import { memo, useMemo } from "react"
+import { memo, useMemo, useState } from "react"
+import TasteMatchDialog from "@/components/ai/TasteMatchDialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Crown, Headphones, Users } from "lucide-react"
+import { Crown, Headphones, Sparkles, Users } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { AnimatePresence, motion } from "framer-motion"
 
@@ -19,7 +20,7 @@ const MiniEqualizer = memo(({ className }) => (
   </div>
 ))
 
-const MemberCard = memo(({ member, isCreator, isCurrentUser }) => (
+const MemberCard = memo(({ member, isCreator, isCurrentUser, onCompare }) => (
   <motion.div
     layout
     initial={{ opacity: 0, height: 0 }}
@@ -64,11 +65,23 @@ const MemberCard = memo(({ member, isCreator, isCurrentUser }) => (
         <span className="text-[10px] text-muted-foreground/50">Listening</span>
       )}
     </div>
+
+    {!isCurrentUser && (
+      <button
+        type="button"
+        onClick={() => onCompare(member)}
+        className="flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+        aria-label={`Compare music taste with ${member.userName}`}
+      >
+        <Sparkles className="h-3 w-3" /> Match
+      </button>
+    )}
   </motion.div>
 ))
 
 const MembersList = ({ members, currentUserId, createdBy, maxMembers }) => {
   const memberCount = useMemo(() => members.length, [members.length])
+  const [compareWith, setCompareWith] = useState(null)
 
   return (
     <div className="rounded-2xl liquid-panel overflow-hidden h-full flex flex-col">
@@ -101,11 +114,22 @@ const MembersList = ({ members, currentUserId, createdBy, maxMembers }) => {
                 member={member}
                 isCreator={member.userId === createdBy}
                 isCurrentUser={member.userId === currentUserId}
+                onCompare={setCompareWith}
               />
             ))}
           </AnimatePresence>
         </div>
       </ScrollArea>
+
+      <TasteMatchDialog
+        open={Boolean(compareWith)}
+        onOpenChange={(open) => !open && setCompareWith(null)}
+        friend={
+          compareWith
+            ? { userid: compareWith.userId, name: compareWith.userName, profilepic: compareWith.profilePic }
+            : null
+        }
+      />
     </div>
   )
 }

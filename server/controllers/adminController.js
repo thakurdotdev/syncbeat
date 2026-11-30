@@ -49,7 +49,10 @@ exports.getStats = async (req, res) => {
       (SELECT COUNT(*) FROM playlist_shares WHERE status = 'accepted')::int AS "acceptedShares",
       (SELECT COUNT(*) FROM playlist_shares WHERE status = 'pending')::int AS "pendingShares",
       (SELECT COUNT(*) FROM song_likes)::int AS "totalLikes",
-      COALESCE((SELECT SUM("playedCount") FROM history_songs), 0)::int AS "totalPlays"`),
+      COALESCE((SELECT SUM("playedCount") FROM history_songs), 0)::int AS "totalPlays",
+      (SELECT COUNT(*) FROM ai_usage_logs WHERE "createdAt" > NOW() - INTERVAL '7 days')::int AS "aiCalls7d",
+      (SELECT COUNT(*) FROM ai_usage_logs WHERE "createdAt" > NOW() - INTERVAL '7 days' AND success)::int AS "aiSuccess7d",
+      COALESCE((SELECT SUM("costUsd") FROM ai_usage_logs WHERE "createdAt" > NOW() - INTERVAL '7 days'), 0)::float AS "aiCost7d"`),
     getTopCharts({ limit: 5 }),
     select(
       `SELECT s.id AS "dbId", s."songData", s.source, s."isActive", s."createdAt",

@@ -18,6 +18,7 @@ import {
 } from "lucide-react"
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import ReactDOM from "react-dom"
+import AiModeBadge from "@/components/ai/AiModeBadge"
 
 const EMOJI_ONLY_REGEX = /^(?:\p{Emoji_Presentation}|\p{Emoji}\uFE0F)(?:\s*(?:\p{Emoji_Presentation}|\p{Emoji}\uFE0F)){0,2}$/u
 
@@ -29,6 +30,7 @@ const isEmojiOnly = (text) => {
 const isGifMessage = (msg) => msg.messageType === "gif" && msg.gifUrl
 
 const ACTIVITY_MAP = {
+  "ai dj": { Icon: Sparkles, color: "text-primary", bg: "bg-primary/10", border: "border-primary/20" },
   "now playing": { Icon: Play, color: "text-emerald-400", bg: "bg-emerald-400/10", border: "border-emerald-500/15" },
   "queue": { Icon: ListMusic, color: "text-blue-400", bg: "bg-blue-400/10", border: "border-blue-500/15" },
   "skipped": { Icon: SkipForward, color: "text-amber-400", bg: "bg-amber-400/10", border: "border-amber-500/15" },
@@ -66,6 +68,41 @@ const ActivityMessage = memo(({ msg }) => {
     </div>
   )
 })
+
+/** A message from the AI DJ: what it says, plus the songs it added and why. */
+const DjMessage = memo(({ msg }) => (
+  <div className="mt-3 flex gap-2 px-1">
+    <div className="flex h-7 w-7 shrink-0 items-center justify-center self-start rounded-full bg-gradient-to-br from-primary to-fuchsia-500 text-white shadow-sm">
+      <Sparkles className="h-3.5 w-3.5" />
+    </div>
+    <div className="liquid-message-other min-w-0 max-w-[85%] rounded-[18px] rounded-tl-[6px] px-3.5 py-2">
+      <div className="mb-1 flex flex-wrap items-center gap-1.5">
+        <p className="text-[11px] font-semibold text-primary">AI DJ</p>
+        <AiModeBadge meta={msg.meta} className="text-[10px]" />
+      </div>
+      <p className="text-[13px] leading-[1.5] break-words">{msg.message}</p>
+      {msg.picks?.length > 0 && (
+        <ul className="mt-2 space-y-1.5">
+          {msg.picks.map((pick) => (
+            <li key={pick.id} className="flex items-center gap-2">
+              {pick.image ? (
+                <img src={pick.image} alt="" className="h-8 w-8 shrink-0 rounded-md object-cover" />
+              ) : (
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-accent">
+                  <Music className="h-3.5 w-3.5 text-muted-foreground" />
+                </span>
+              )}
+              <span className="min-w-0">
+                <span className="block truncate text-[12.5px] font-medium">{pick.name}</span>
+                <span className="block text-[11px] leading-snug text-muted-foreground">{pick.reason}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  </div>
+))
 
 const GifContent = memo(({ url }) => (
   <div className="overflow-hidden rounded-xl max-w-[220px]">
@@ -188,9 +225,13 @@ const MessagesList = memo(({ messages, currentUserId, prevCountRef }) => {
         if (msg.type === "activity") {
           return <ActivityMessage key={msg.id || i} msg={msg} />
         }
+        if (msg.type === "dj") {
+          return <DjMessage key={msg.id || i} msg={msg} />
+        }
         const isOwn = msg.senderId === currentUserId
         const prev = messages[i - 1]
-        const showAvatar = !isOwn && (!prev || prev.type === "activity" || prev.senderId !== msg.senderId)
+        const showAvatar =
+          !isOwn && (!prev || prev.type === "activity" || prev.type === "dj" || prev.senderId !== msg.senderId)
         const isNew = i >= prevCount
 
         return (
@@ -557,7 +598,7 @@ const GroupChat = ({
 
           <input
             ref={inputRef}
-            placeholder={locked ? "PRO feature" : "Type a message..."}
+            placeholder={locked ? "PRO feature" : "Message, or @dj play something calm…"}
             onKeyDown={handleKeyDown}
             onInput={handleInputChange}
             disabled={locked}

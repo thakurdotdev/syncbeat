@@ -3,6 +3,7 @@ const sequelize = require("../utils/sequelize")
 const { registry } = require("../socket/registry")
 const { toClientSong, getTopCharts } = require("../services/songService")
 const { PLAYLIST_SUMMARY_SQL, toSummary } = require("../services/playlistService")
+const { FRIEND_IDS_SQL } = require("../services/friendService")
 
 const select = (sql, replacements) =>
   sequelize.query(sql, { replacements, type: QueryTypes.SELECT })
@@ -59,17 +60,7 @@ exports.getMyDashboard = async (req, res) => {
     select(
       `SELECT u.userid, u.name, u.username, u.profilepic
        FROM users u
-       WHERE u.userid <> :me AND u."isDeleted" = false AND u.userid IN (
-         SELECT sh."sharedWith" FROM playlist_shares sh JOIN playlists p ON p.id = sh."playlistId"
-           WHERE p."ownerId" = :me AND sh.status = 'accepted'
-         UNION
-         SELECT p."ownerId" FROM playlist_shares sh JOIN playlists p ON p.id = sh."playlistId"
-           WHERE sh."sharedWith" = :me AND sh.status = 'accepted'
-         UNION
-         SELECT other."sharedWith" FROM playlist_shares mine
-           JOIN playlist_shares other ON other."playlistId" = mine."playlistId"
-           WHERE mine."sharedWith" = :me AND mine.status = 'accepted' AND other.status = 'accepted'
-       )
+       WHERE u.userid <> :me AND u."isDeleted" = false AND u.userid IN (${FRIEND_IDS_SQL})
        ORDER BY u.name LIMIT 30`,
       { me },
     ),

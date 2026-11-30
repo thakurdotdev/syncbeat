@@ -9,6 +9,7 @@ const {
   untrackUserGroup,
 } = require("./state")
 const { getQueueState } = require("./queue")
+const { handleRequest } = require("../../services/ai/groupDj")
 
 const setupInviteHandlers = (io, socket, userId) => {
   socket.on("create-music-group", async (data) => {
@@ -169,6 +170,13 @@ const setupInviteHandlers = (io, socket, userId) => {
     }
 
     io.to(`music-group-${groupId}`).emit("new-message", enrichedMessage)
+
+    // "@dj ..." asks the AI DJ for songs
+    const text = typeof data.message === "string" ? data.message.trim() : ""
+    const isMember = group?.members.some((m) => String(m.userId) === String(userId))
+    if (group && isMember && messageType !== "gif" && /^@dj\b/i.test(text)) {
+      handleRequest(io, group, { text, userId, userName: data.userName })
+    }
   })
 
   socket.on("typing-start", (data) => {

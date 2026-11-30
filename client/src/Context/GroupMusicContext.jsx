@@ -110,6 +110,13 @@ export function GroupMusicProvider({ children }) {
     }
   }, [socket])
 
+  // Learn whether the room's AI DJ is on and whether it runs on AI or Smart mode
+  useEffect(() => {
+    const groupId = session.currentGroup?.id
+    if (!groupId || !socket) return
+    socket.emit("dj-state-request", { groupId })
+  }, [session.currentGroup?.id, socket])
+
   useEffect(() => {
     const currentGroup = useGroupSessionStore.getState().currentGroup
     if (!currentGroup || !socket) return
@@ -288,6 +295,15 @@ export function GroupMusicProvider({ children }) {
       }))
     })
 
+    // AI DJ on/off, busy and mode ("ai" or rule-based "smart") for the current room
+    socket.on("dj-state", (data) => {
+      ss.setState((state) =>
+        state.currentGroup?.id === data.groupId
+          ? { currentGroup: { ...state.currentGroup, dj: { ...state.currentGroup.dj, ...data } } }
+          : {},
+      )
+    })
+
     const typingTimers = {}
     socket.on("user-typing", (data) => {
       const { userId: typingUserId, userName, isTyping } = data
@@ -342,6 +358,7 @@ export function GroupMusicProvider({ children }) {
         "group-invite-declined",
         "song-reaction",
         "user-typing",
+        "dj-state",
       ]
       events.forEach((e) => socket.off(e))
       Object.values(typingTimers).forEach(clearTimeout)
@@ -459,8 +476,18 @@ export function GroupMusicProvider({ children }) {
     [socket, session.currentGroup?.id, user],
   )
 
+  const toggleDj = useCallback(
+    (enabled) => {
+      if (!socket || !session.currentGroup?.id) return
+      socket.emit("dj-toggle", { groupId: session.currentGroup.id, enabled })
+    },
+    [socket, session.currentGroup?.id],
+  )
+
   const contextValue = {
     currentGroup: session.currentGroup,
+    dj: session.currentGroup?.dj || null,
+    toggleDj,
     setCurrentGroup: (v) => useGroupSessionStore.setState({ currentGroup: v }),
     groupMembers: session.groupMembers,
     setGroupMembers: (v) => useGroupSessionStore.setState({ groupMembers: v }),

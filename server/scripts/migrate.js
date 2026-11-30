@@ -19,6 +19,7 @@ const {
   PlaylistSong,
   PlaylistShare,
 } = require("../models/music")
+const { AiProvider, AiFeature, AiUsageLog } = require("../models/ai")
 
 // Parents before children so foreign keys resolve
 const MODELS = [
@@ -33,6 +34,9 @@ const MODELS = [
   Playlist,
   PlaylistSong,
   PlaylistShare,
+  AiProvider,
+  AiFeature,
+  AiUsageLog,
 ]
 
 const addMissingColumns = async (model) => {
