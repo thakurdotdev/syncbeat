@@ -62,6 +62,9 @@ exports.overview = async (req, res) => {
       value,
       label: k.label,
       baseUrl: k.baseUrl,
+      defaultModel: k.defaultModel || "",
+      recommendedModels: k.recommendedModels || [],
+      keyPlaceholder: k.keyPlaceholder || "Paste your API key",
       needsKey: k.needsKey,
     })),
     keysSecretSet: Boolean(process.env.AI_KEYS_SECRET && process.env.AI_KEYS_SECRET.length >= 16),
@@ -80,7 +83,7 @@ const price = Yup.number()
   .max(1000)
 
 const providerSchema = Yup.object({
-  name: Yup.string().trim().required("Name is required").max(60),
+  name: Yup.string().trim().max(60).nullable(),
   kind: Yup.string().oneOf(Object.keys(PROVIDER_KINDS), "Unknown provider type").required(),
   baseUrl: Yup.string()
     .trim()
@@ -89,7 +92,7 @@ const providerSchema = Yup.object({
     .max(300)
     .nullable(),
   apiKey: Yup.string().trim().max(500).nullable(),
-  defaultModel: Yup.string().trim().required("Default model is required").max(120),
+  defaultModel: Yup.string().trim().max(120).nullable(),
   priority: Yup.number().integer().min(0).max(1000).default(10),
   isEnabled: Yup.boolean().default(true),
   inputPricePerM: price,
@@ -110,9 +113,12 @@ exports.createProvider = async (req, res) => {
   if (info.needsKey && !data.apiKey) throw new HttpError(400, `${info.label} needs an API key`)
   const baseUrl = data.baseUrl || info.baseUrl
   if (!baseUrl) throw new HttpError(400, "Base URL is required for this provider type")
+  const defaultModel = data.defaultModel || info.defaultModel
+  if (!defaultModel) throw new HttpError(400, "Model is required for this provider type")
+  const name = data.name || info.label
 
   const { apiKey, ...rest } = data
-  const values = { ...rest, baseUrl, createdBy: req.user.userid }
+  const values = { ...rest, name, baseUrl, defaultModel, createdBy: req.user.userid }
   applyKey(values, apiKey)
 
   const provider = await AiProvider.create(values)
@@ -126,8 +132,15 @@ exports.updateProvider = async (req, res) => {
   if (!provider) throw new HttpError(404, "Provider not found")
 
   const data = await providerSchema.validate(req.body, { stripUnknown: true })
+  const info = kindInfo(data.kind)
+  const baseUrl = data.baseUrl || info.baseUrl
+  if (!baseUrl) throw new HttpError(400, "Base URL is required for this provider type")
+  const defaultModel = data.defaultModel || info.defaultModel || provider.defaultModel
+  if (!defaultModel) throw new HttpError(400, "Model is required for this provider type")
+  const name = data.name || info.label
+
   const { apiKey, removeKey, ...rest } = { ...data, removeKey: req.body?.removeKey === true }
-  const values = { ...rest, baseUrl: data.baseUrl || kindInfo(data.kind).baseUrl }
+  const values = { ...rest, name, baseUrl, defaultModel }
   applyKey(values, apiKey)
   if (removeKey && !apiKey) {
     values.apiKeyEnc = null
