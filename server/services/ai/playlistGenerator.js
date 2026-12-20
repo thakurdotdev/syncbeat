@@ -35,7 +35,7 @@ const generatePlaylist = async ({ prompt, count, userId }) => {
   const request = String(prompt).trim()
 
   const [plan, profiles] = await Promise.all([
-    runJson({ feature: "playlist_generator", system: PLAN_SYSTEM, user: request, maxTokens: 500, userId }),
+    runJson({ feature: "playlist_generator", system: PLAN_SYSTEM, user: request, maxTokens: 5000, userId }),
     getTasteProfiles([userId]),
   ])
 
@@ -80,7 +80,7 @@ const generatePlaylist = async ({ prompt, count, userId }) => {
         `Pick ${count} songs from:`,
         ...candidates.map((song, i) => `${i + 1}. ${describeSong(song)}`),
       ].join("\n"),
-      maxTokens: 2000,
+      maxTokens: 5000,
       userId,
     })
 
@@ -95,7 +95,7 @@ const generatePlaylist = async ({ prompt, count, userId }) => {
         if (songs.length >= count) break
       }
       if (songs.length === 0) songs = null
-      else meta = { mode: "ai", provider: pick.provider, model: pick.model }
+      else meta = { mode: "ai" }
     }
   }
 

@@ -48,6 +48,10 @@ const chatJson = async ({ provider, apiKey, model, system, user, maxTokens = 120
   }
   if (info.sendTemperature !== false) body.temperature = 0.7
   if (info.jsonMode) body.response_format = { type: "json_object" }
+  // Reasoning models like Groq's gpt-oss count thinking tokens against max_tokens
+  if (provider.kind === "groq" && /gpt-oss/i.test(String(model || ""))) {
+    body.reasoning_effort = "low"
+  }
 
   const response = await client.chat.completions.create(body)
   const text = response.choices?.[0]?.message?.content || ""

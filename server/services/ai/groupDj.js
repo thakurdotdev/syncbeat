@@ -12,7 +12,7 @@
  *  4. The AI chooses from the top candidates and writes a short reason for each.
  *     If AI is off or fails, the best-scored songs are used with a rule-based reason.
  */
-const { addToQueue, addPlayNext, getQueueState } = require("../../socket/groupMusic/queue")
+const { addToQueue, addPlayNext, skipToNext, prunePlayedSongs, getQueueState } = require("../../socket/groupMusic/queue")
 const { getScheduledDelay, generateMessageId } = require("../../socket/groupMusic/state")
 const { getPlayNextSongs } = require("../playNextService")
 const { getTopCharts } = require("../songService")
@@ -97,6 +97,10 @@ const sharedArtists = (members, profiles) => {
   )
 }
 
+const SKIP_PATTERN =
+  /\b(change|skip|next|switch|replace|stop\s+this|not\s+good|don'?t\s+like)\b/i
+const wantsSkip = (text) => SKIP_PATTERN.test(String(text || ""))
+
 const buildCandidates = async (group, members, profiles, { queries = [], request = null } = {}) => {
   const allowVariants = wantsVariants(request)
   const dj = djState(group)
@@ -107,18 +111,22 @@ const buildCandidates = async (group, members, profiles, { queries = [], request
   const current = group.playbackState?.currentTrack
   const artists = sharedArtists(members, profiles)
 
-  const [requested, byArtist, related, trending] = await Promise.all([
-    queries.length ? searchMany(queries, { perQuery: 8, allowVariants }) : [],
-    artists.length ? searchMany(artists.slice(0, 5).map((a) => a.name), { perQuery: 6 }) : [],
-    current?.id
-      ? withTimeout(
-          getPlayNextSongs({ baseSongId: current.id, limit: 12, excludeSongIds: [...exclude] }),
-          6000,
-          [],
-        )
-      : [],
-    withTimeout(getTopCharts({ limit: 15 }), 4000, []),
-  ])
+  // Explicit @dj requests should strictly search what was asked for — never silently fall back
+  // to unrelated taste/trending songs (e.g. Hindi tracks for an "English" request).
+  const [requested, byArtist, related, trending] = request
+    ? [queries.length ? await searchMany(queries, { perQuery: 10, allowVariants }) : [], [], [], []]
+    : await Promise.all([
+        queries.length ? searchMany(queries, { perQuery: 8, allowVariants }) : [],
+        artists.length ? searchMany(artists.slice(0, 5).map((a) => a.name), { perQuery: 6 }) : [],
+        current?.id
+          ? withTimeout(
+              getPlayNextSongs({ baseSongId: current.id, limit: 12, excludeSongIds: [...exclude] }),
+              6000,
+              [],
+            )
+          : [],
+        withTimeout(getTopCharts({ limit: 15 }), 4000, []),
+      ])
 
   const tagged = [
     ...requested.map((song) => ({ song, source: "request" })),
@@ -227,7 +235,7 @@ const choosePicks = async ({ group, members, profiles, candidates, count, reques
     feature: "group_dj",
     system: DJ_SYSTEM,
     user: prompt,
-    maxTokens: 1500,
+    maxTokens: 5000,
     userId: userId ? Number(userId) || null : null,
     groupId: group.id,
   })
@@ -247,7 +255,7 @@ const choosePicks = async ({ group, members, profiles, candidates, count, reques
       return {
         picks,
         message: typeof ai.data.message === "string" ? ai.data.message.slice(0, 200) : null,
-        meta: { mode: "ai", provider: ai.provider, model: ai.model, latencyMs: ai.latencyMs },
+        meta: { mode: "ai" },
       }
     }
   }
@@ -288,7 +296,7 @@ const startPlaybackIfNeeded = (io, group, queueItem) => {
 }
 
 /** Adds picks to the queue ("append" at the end, or "next" right after the current song). */
-const addPicks = (io, group, picks, placement) => {
+const addPicks = (io, group, picks, placement, { skipNow = false } = {}) => {
   const added = []
   let autoPlayItem = null
   const ordered = placement === "next" ? [...picks].reverse() : picks
@@ -302,12 +310,26 @@ const addPicks = (io, group, picks, placement) => {
     if (result.autoPlay) autoPlayItem = result.queueItem
   }
   if (placement === "next") added.reverse()
-  if (added.length === 0) return []
+  if (added.length === 0) return { added: [], skipped: false }
 
   rememberSongs(group, added.map((p) => p.song))
-  io.to(room(group.id)).emit("queue-updated", { ...getQueueState(group), action: "dj-add" })
-  if (autoPlayItem) startPlaybackIfNeeded(io, group, autoPlayItem)
-  return added
+
+  let skipped = false
+  if (skipNow && !autoPlayItem && group.currentQueueIndex >= 0) {
+    const nextResult = skipToNext(group)
+    if (nextResult.success && nextResult.hasNext && nextResult.currentItem) {
+      prunePlayedSongs(group)
+      io.to(room(group.id)).emit("queue-updated", { ...getQueueState(group), action: "dj-skip" })
+      startPlaybackIfNeeded(io, group, nextResult.currentItem)
+      skipped = true
+    }
+  }
+
+  if (!skipped) {
+    io.to(room(group.id)).emit("queue-updated", { ...getQueueState(group), action: "dj-add" })
+    if (autoPlayItem) startPlaybackIfNeeded(io, group, autoPlayItem)
+  }
+  return { added, skipped }
 }
 
 const pickSummary = (picks) =>
@@ -324,7 +346,7 @@ const pickSummary = (picks) =>
 /* ------------------------------------------------------------------ */
 
 /** Runs one DJ round. Never throws: the room must keep playing whatever happens. */
-const runRound = async (io, group, { count, request = null, queries = [], placement, userId = null }) => {
+const runRound = async (io, group, { count, request = null, queries = [], placement, userId = null, skipNow = false }) => {
   const dj = djState(group)
   if (dj.busy) return false
   dj.busy = true
@@ -336,7 +358,11 @@ const runRound = async (io, group, { count, request = null, queries = [], placem
     const { candidates } = await buildCandidates(group, members, profiles, { queries, request })
 
     if (candidates.length === 0) {
-      emitDjMessage(io, group, { message: "I couldn’t find new songs to add right now. Try a request like “@dj 90s Bollywood”." })
+      emitDjMessage(io, group, {
+        message: request
+          ? `I couldn’t find songs matching “${request}”. Try an artist, language or mood like “@dj English pop”.`
+          : "I couldn’t find new songs to add right now. Try a request like “@dj 90s Bollywood”.",
+      })
       return false
     }
 
@@ -349,11 +375,13 @@ const runRound = async (io, group, { count, request = null, queries = [], placem
       request,
       userId,
     })
-    const added = addPicks(io, group, picks, placement)
+    const { added, skipped } = addPicks(io, group, picks, placement, { skipNow })
     if (added.length === 0) return false
 
     const fallbackLine = request
-      ? `Here’s what I found for “${request}”. Playing next:`
+      ? skipped
+        ? `Skipping to “${decodeEntities(added[0].song.name)}” for “${request}”:`
+        : `Here’s what I found for “${request}”. Playing next:`
       : `Added ${added.length} songs for the room:`
     emitDjMessage(io, group, { message: message || fallbackLine, picks: pickSummary(added), meta })
     return true
@@ -421,7 +449,7 @@ const handleRequest = async (io, group, { text, userId, userName }) => {
     feature: "group_dj",
     system: PLAN_SYSTEM,
     user: `Request: "${request}"\nNow playing: ${current ? describeSong(current) : "nothing"}`,
-    maxTokens: 400,
+    maxTokens: 5000,
     userId: Number(userId) || null,
     groupId: group.id,
   })
@@ -436,6 +464,7 @@ const handleRequest = async (io, group, { text, userId, userName }) => {
     queries: queries.length ? queries : [toSearchQuery(request)],
     placement: "next",
     userId,
+    skipNow: wantsSkip(request),
   })
 }
 
