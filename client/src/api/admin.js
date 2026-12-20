@@ -3,14 +3,19 @@ import { api } from "./http"
 export const adminKeys = {
   all: ["admin"],
   stats: () => ["admin", "stats"],
+  statDetail: (metric, params) => ["admin", "stats", "detail", metric, params],
   users: (params) => ["admin", "users", params],
   user: (id) => ["admin", "user", Number(id)],
   songs: (params) => ["admin", "songs", params],
+  song: (id) => ["admin", "song", Number(id)],
   playlists: (params) => ["admin", "playlists", params],
   playlist: (id) => ["admin", "playlist", Number(id)],
 }
 
 export const fetchAdminStats = async () => (await api.get("/admin/stats")).data
+
+export const fetchAdminStatDetail = async (metric, params) =>
+  (await api.get(`/admin/stats/details/${metric}`, { params })).data
 
 export const fetchAdminUsers = async (params) => (await api.get("/admin/users", { params })).data
 
@@ -20,6 +25,8 @@ export const updateAdminUser = async ({ id, ...body }) =>
   (await api.patch(`/admin/users/${id}`, body)).data.user
 
 export const fetchAdminSongs = async (params) => (await api.get("/admin/songs", { params })).data
+
+export const fetchAdminSong = async (id) => (await api.get(`/admin/songs/${id}`)).data
 
 export const createAdminSong = async (body) => (await api.post("/admin/songs", body)).data.song
 

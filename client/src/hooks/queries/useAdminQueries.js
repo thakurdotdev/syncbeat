@@ -8,7 +8,9 @@ import {
   deleteAdminSong,
   fetchAdminPlaylist,
   fetchAdminPlaylists,
+  fetchAdminSong,
   fetchAdminSongs,
+  fetchAdminStatDetail,
   fetchAdminStats,
   fetchAdminUser,
   fetchAdminUsers,
@@ -22,6 +24,15 @@ import { libraryKeys } from "@/api/music/library"
 
 export const useAdminStats = () =>
   useQuery({ queryKey: adminKeys.stats(), queryFn: fetchAdminStats, refetchInterval: 30 * 1000 })
+
+export const useAdminStatDetail = (metric, params, enabled = true) =>
+  useQuery({
+    queryKey: adminKeys.statDetail(metric, params),
+    queryFn: () => fetchAdminStatDetail(metric, params),
+    enabled: Boolean(metric) && enabled,
+    placeholderData: keepPreviousData,
+    refetchInterval: metric === "online" || metric === "groups" ? 15 * 1000 : false,
+  })
 
 export const useAdminUsers = (params) =>
   useQuery({
@@ -38,6 +49,13 @@ export const useAdminSongs = (params) =>
     queryKey: adminKeys.songs(params),
     queryFn: () => fetchAdminSongs(params),
     placeholderData: keepPreviousData,
+  })
+
+export const useAdminSong = (id) =>
+  useQuery({
+    queryKey: adminKeys.song(id),
+    queryFn: () => fetchAdminSong(id),
+    enabled: Boolean(id),
   })
 
 export const useAdminPlaylists = (params) =>

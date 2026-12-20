@@ -24,12 +24,14 @@ adminRoutes.post("/login", adminLoginLimiter, adminLogin)
 adminRoutes.use(authMiddleware, adminMiddleware)
 
 adminRoutes.get("/stats", asyncHandler(admin.getStats))
+adminRoutes.get("/stats/details/:metric", asyncHandler(admin.getStatDetails))
 
 adminRoutes.get("/users", asyncHandler(admin.listUsers))
 adminRoutes.get("/users/:id", asyncHandler(admin.getUser))
 adminRoutes.patch("/users/:id", asyncHandler(admin.updateUser))
 
 adminRoutes.get("/songs", asyncHandler(admin.listSongs))
+adminRoutes.get("/songs/:id", asyncHandler(admin.getSong))
 adminRoutes.post("/songs", asyncHandler(admin.createSong))
 adminRoutes.put("/songs/:id", asyncHandler(admin.updateSong))
 adminRoutes.patch("/songs/:id/visibility", asyncHandler(admin.setSongVisibility))
