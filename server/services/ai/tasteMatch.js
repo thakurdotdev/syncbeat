@@ -102,7 +102,7 @@ const getTasteMatch = async ({ me, other }) => {
       `Shared artists: ${shared.join(", ") || "none"}`,
       `Songs both played: ${songs.map((s) => s.songData?.name).filter(Boolean).join(", ") || "none"}`,
     ].join("\n"),
-    maxTokens: 400,
+    maxTokens: 5000,
     userId: Number(me.userid),
   })
 
@@ -126,7 +126,7 @@ const getTasteMatch = async ({ me, other }) => {
       download_url: d.download_url,
       dbId,
     })),
-    meta: ai.ok ? { mode: "ai", provider: ai.provider, model: ai.model } : { mode: "smart" },
+    meta: { mode: ai.ok ? "ai" : "smart" },
   }
 }
 

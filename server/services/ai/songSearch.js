@@ -103,20 +103,20 @@ const searchOnline = async (query) => {
 }
 
 const FILLER_WORDS = new Set(
-  "a an the some any few more play put on please pls me us i we want need give can could you something songs song music tracks track like for with of and to".split(
+  "a an the some any few more play put on please pls me us i we want need give can could you something songs song music tracks track like for with of and to change switch skip next different another instead bad good not is its it this that current one now into from turn set make bro yaar hey hi ok okay dont don't no stop hate boring very too just hear listen".split(
     " ",
   ),
 )
 
-/** "play some punjabi party songs please" -> "punjabi party" (used when no AI is available). */
-const toSearchQuery = (text) =>
-  String(text || "")
+/** "change song its not good change english song" -> "english" (used when no AI is available). */
+const toSearchQuery = (text) => {
+  const words = String(text || "")
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s'-]/gu, " ")
     .split(/\s+/)
     .filter((w) => w && !FILLER_WORDS.has(w))
-    .join(" ")
-    .trim() || String(text || "").trim()
+  return [...new Set(words)].join(" ").trim() || String(text || "").trim()
+}
 
 /** Runs several searches at once and merges the results. */
 const searchMany = async (queries, { perQuery = 10, online = true, allowVariants = false } = {}) => {

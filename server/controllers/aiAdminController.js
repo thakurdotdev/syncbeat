@@ -188,7 +188,7 @@ exports.testProvider = async (req, res) => {
       model,
       system: 'You are a connection test. Reply with {"ok":true}.',
       user: "Test",
-      maxTokens: 300,
+      maxTokens: 1000,
     })
     ok = true
     message = `Connected to ${result.model} in ${Date.now() - started} ms`
