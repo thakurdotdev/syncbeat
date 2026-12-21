@@ -7,6 +7,7 @@ import {
   fetchAiAdmin,
   fetchAiStatus,
   fetchAiUsage,
+  fetchMoodRecommendations,
   fetchProviderModels,
   fetchTasteMatch,
   generateAiPlaylist,
@@ -27,6 +28,12 @@ export const useAiStatus = () =>
 export const useGenerateAiPlaylist = () =>
   useMutation({
     mutationFn: generateAiPlaylist,
+    onError: (error) => toast.error(errorMessage(error)),
+  })
+
+export const useMoodRecommendations = () =>
+  useMutation({
+    mutationFn: fetchMoodRecommendations,
     onError: (error) => toast.error(errorMessage(error)),
   })
 

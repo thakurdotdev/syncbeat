@@ -8,6 +8,7 @@ const { areConnected } = require("../services/friendService")
 const { isFeatureAvailable } = require("../services/ai/aiService")
 const { generatePlaylist } = require("../services/ai/playlistGenerator")
 const { getTasteMatch } = require("../services/ai/tasteMatch")
+const { MOODS, recommendByMood } = require("../services/ai/moodRecommender")
 const { FEATURES } = require("../services/ai/catalog")
 
 /** GET /api/ai/status — which AI features can use a model right now ("ai") or run in rule-based mode ("smart"). */
@@ -92,4 +93,28 @@ exports.tasteMatch = async (req, res) => {
   }
 
   res.json(await getTasteMatch({ me: req.user, other }))
+}
+
+const moodSchema = Yup.object({
+  mood: Yup.string()
+    .transform((v) => (typeof v === "string" ? v.trim().toLowerCase() : v))
+    .oneOf(MOODS, `Pick one of: ${MOODS.join(", ")}`)
+    .required("Pick a mood first"),
+  count: Yup.number().integer().min(5).max(20).default(10),
+  excludeIds: Yup.array().of(Yup.string().max(80)).max(60).default([]),
+})
+
+/** POST /api/ai/mood-recommendations { mood, count, excludeIds } — returns AI/smart picks for the selected mood. */
+exports.moodRecommendations = async (req, res) => {
+  const { mood, count, excludeIds } = await moodSchema.validate(req.body, { stripUnknown: true })
+  const result = await recommendByMood({
+    mood,
+    count,
+    userId: req.user.userid,
+    excludeIds,
+  })
+  if (result.songs.length === 0) {
+    throw new HttpError(404, `Couldn't find ${result.label.toLowerCase()} songs right now. Please try again.`)
+  }
+  res.json(result)
 }

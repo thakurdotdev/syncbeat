@@ -32,31 +32,43 @@ const AdminLayout = () => (
           </NavLink>
         ))}
       </nav>
-      <NavLink to="/music" className={linkClass}>
-        <ArrowLeft className="h-4 w-4" /> Back to app
+      <NavLink to="/dashboard" className={linkClass}>
+        <ArrowLeft className="h-4 w-4" /> Back to dashboard
       </NavLink>
     </aside>
 
     <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-2 border-b border-border/60 bg-background/90 px-3 backdrop-blur lg:ml-60 lg:px-6">
-      <nav className="flex gap-1 overflow-x-auto lg:hidden" aria-label="Admin">
-        {NAV.map(({ to, label, icon: Icon, end }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={end}
-            title={label}
-            className={({ isActive }) =>
-              cn(
-                "flex h-9 items-center gap-2 rounded-full px-3 text-sm text-muted-foreground",
-                isActive && "bg-accent text-foreground",
-              )
-            }
-          >
-            <Icon className="h-4 w-4" />
-            <span className="hidden sm:inline">{label}</span>
-          </NavLink>
-        ))}
-      </nav>
+      <div className="flex min-w-0 flex-1 items-center gap-1 lg:hidden">
+        <NavLink
+          to="/dashboard"
+          title="Back to dashboard"
+          aria-label="Back to dashboard"
+          className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border/60 px-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span className="hidden sm:inline">App</span>
+        </NavLink>
+        <span className="mx-0.5 h-5 w-px shrink-0 bg-border/60" aria-hidden="true" />
+        <nav className="flex min-w-0 gap-1 overflow-x-auto" aria-label="Admin">
+          {NAV.map(({ to, label, icon: Icon, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              title={label}
+              className={({ isActive }) =>
+                cn(
+                  "flex h-9 shrink-0 items-center gap-2 rounded-full px-3 text-sm text-muted-foreground",
+                  isActive && "bg-accent text-foreground",
+                )
+              }
+            >
+              <Icon className="h-4 w-4" />
+              <span className="hidden sm:inline">{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+      </div>
       <p className="hidden text-sm text-muted-foreground lg:block">Signed in as admin</p>
       <ProfileDropdownMenu />
     </header>

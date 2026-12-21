@@ -22,6 +22,7 @@ const perUser = (max, minutes) =>
 aiRoutes.get("/status", asyncHandler(ai.status))
 aiRoutes.post("/playlists/generate", perUser(10, 15), asyncHandler(ai.generatePlaylist))
 aiRoutes.post("/playlists/save", asyncHandler(ai.savePlaylist))
+aiRoutes.post("/mood-recommendations", perUser(30, 15), asyncHandler(ai.moodRecommendations))
 aiRoutes.get("/taste-match/:userId", perUser(30, 15), asyncHandler(ai.tasteMatch))
 
 module.exports = aiRoutes

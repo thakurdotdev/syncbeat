@@ -1,7 +1,7 @@
 import axios from "axios"
-import { BadgeCheck, LogOut, Moon, ReceiptIcon, Sun } from "lucide-react"
+import { BadgeCheck, LayoutDashboard, LogOut, Moon, Shield, Sun } from "lucide-react"
 import { useContext } from "react"
-import { useNavigate } from "react-router-dom"
+import { useLocation, useNavigate } from "react-router-dom"
 import { ChatContext } from "@/Context/ChatContext"
 import { Context } from "@/Context/Context"
 import { useTheme } from "@/Context/ThemeProvider"
@@ -23,6 +23,8 @@ const ProfileDropdownMenu = () => {
   const { theme, setTheme } = useTheme()
   const isDark = theme === "dark"
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const inAdmin = pathname.startsWith("/admin")
 
   const handleLogout = async () => {
     try {
@@ -77,6 +79,17 @@ const ProfileDropdownMenu = () => {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
+          {user?.role === "admin" && (
+            <DropdownMenuItem
+              onClick={() => {
+                navigate(inAdmin ? "/dashboard" : "/admin")
+              }}
+              className="cursor-pointer"
+            >
+              {inAdmin ? <LayoutDashboard /> : <Shield />}
+              {inAdmin ? "User dashboard" : "Admin portal"}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             onClick={() => {
               toggleTheme()

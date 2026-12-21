@@ -16,6 +16,9 @@ export const generateAiPlaylist = async (body) => (await api.post("/ai/playlists
 
 export const saveAiPlaylist = async (body) => (await api.post("/ai/playlists/save", body)).data.playlist
 
+export const fetchMoodRecommendations = async (body) =>
+  (await api.post("/ai/mood-recommendations", body)).data
+
 export const fetchTasteMatch = async (userId) => (await api.get(`/ai/taste-match/${userId}`)).data
 
 /* Admin: providers, features, usage */
