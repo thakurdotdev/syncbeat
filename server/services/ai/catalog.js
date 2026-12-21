@@ -232,6 +232,10 @@ const FEATURES = {
     label: "Taste match",
     description: "Compares your taste with a friend’s and writes a short summary of what you share.",
   },
+  mood_recommendation: {
+    label: "Mood recommendations",
+    description: "Recommends songs that match the mood you pick — Happy, Sad, Relaxed or Energetic.",
+  },
 }
 
 const kindInfo = (kind) => PROVIDER_KINDS[kind] || PROVIDER_KINDS.custom

@@ -14,6 +14,7 @@ import {
 import { useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { dashboardKeys, fetchMyDashboard } from "@/api/dashboard"
+import MoodRecommendationsCard from "@/components/ai/MoodRecommendationsCard"
 import TasteMatchDialog from "@/components/ai/TasteMatchDialog"
 import EmptyState from "@/components/music/EmptyState"
 import { ShareInviteItem } from "@/components/music/ShareInvitesMenu"
@@ -126,6 +127,8 @@ const Dashboard = () => {
           </Link>
         ))}
       </div>
+
+      <MoodRecommendationsCard className="mt-4" />
 
       {invites.length > 0 && (
         <section className="mt-6 rounded-2xl border border-primary/30 bg-primary/5 p-3">
